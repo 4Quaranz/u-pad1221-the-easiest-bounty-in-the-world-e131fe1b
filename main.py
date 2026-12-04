@@ -44,6 +44,8 @@ def validate(text):
         failures.append("not exactly one word")
     if "\n" in text or "\r" in text:
         failures.append("more than one line")
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text):
+        failures.append("contains control characters")
     if len(text) < MIN_CHARS:
         failures.append("shorter than %d character" % MIN_CHARS)
     if len(text) > MAX_CHARS:
@@ -65,8 +67,12 @@ def main():
     output_dir = os.environ.get("OUTPUT_DIR", "/output")
     os.makedirs(output_dir, exist_ok=True)
     path = os.path.join(output_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+    # Atomic write: a crash mid-write must never leave a half-written
+    # entry.txt behind for the scorer to read.
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(WORD + "\n")
+    os.replace(tmp_path, path)
 
     print(WORD)
     print(
